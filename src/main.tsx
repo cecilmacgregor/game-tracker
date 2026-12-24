@@ -2,12 +2,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/switch.css';
 import { App } from './App';
+import { applySwitchFallback } from './utils/switchFallback';
 
-// Progressive enhancement: only load switch polyfill where native <input type="checkbox" switch> is missing
-if (typeof HTMLInputElement !== 'undefined' && !('switch' in HTMLInputElement.prototype)) {
-  void import('input-switch-polyfill');
-}
+applySwitchFallback(
+  document.documentElement,
+  typeof HTMLInputElement !== 'undefined' ? HTMLInputElement.prototype : undefined,
+);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

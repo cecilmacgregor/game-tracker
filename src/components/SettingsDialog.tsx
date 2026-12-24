@@ -209,6 +209,7 @@ export function SettingsDialog({
               </span>
               <input
                 type="checkbox"
+                role="switch"
                 checked={draftSettings.trackScores}
                 onChange={(e) =>
                   setDraftSettings((prev) => ({
@@ -258,6 +259,7 @@ export function SettingsDialog({
               </span>
               <input
                 type="checkbox"
+                role="switch"
                 checked={draftSettings.overtime.enabled}
                 onChange={(e) =>
                   setDraftSettings((prev) => ({
@@ -452,6 +454,7 @@ export function SettingsDialog({
               </span>
               <input
                 type="checkbox"
+                role="switch"
                 checked={draftSettings.wakeLockEnabled}
                 onChange={(e) =>
                   setDraftSettings((prev) => ({

@@ -2,6 +2,27 @@ import type { ActiveTurn, Player, PlayerStats, WinCondition } from '../types';
 import { formatTime, type OvertimeMetrics } from '../utils/time';
 import { TrophyIcon } from './Icons';
 
+export type PlayerCardTurnState = 'inactive' | 'running' | 'paused';
+
+export function getPlayerCardTurnState(
+  activeTurn: ActiveTurn | null,
+  playerId: string,
+): PlayerCardTurnState {
+  if (activeTurn?.playerId !== playerId) return 'inactive';
+  return activeTurn.isPaused ? 'paused' : 'running';
+}
+
+export function getPlayerTimerLabel(turnState: PlayerCardTurnState): string {
+  switch (turnState) {
+    case 'running':
+      return 'Tap to pass';
+    case 'paused':
+      return 'Paused';
+    case 'inactive':
+      return 'Avg Turn';
+  }
+}
+
 interface PlayerGridProps {
   players: Player[];
   stats: Record<string, PlayerStats>;
@@ -32,14 +53,15 @@ export function PlayerGrid({
     <section className="player-grid-wrap" aria-label="Players">
       <div className={`player-grid ${colsClass}`}>
         {players.map((player, index) => {
-          const isActive = activeTurn?.playerId === player.id;
-          const isPaused = isActive && Boolean(activeTurn?.isPaused);
-          const isUpNext = Boolean(activeTurn) && !isActive && nextPlayerId === player.id;
+          const turnState = getPlayerCardTurnState(activeTurn, player.id);
+          const isCurrentTurn = turnState !== 'inactive';
+          const isPaused = turnState === 'paused';
+          const isUpNext = Boolean(activeTurn) && !isCurrentTurn && nextPlayerId === player.id;
           const pStats = stats[player.id];
           const hasTurns = pStats.turnCount > 0;
 
           const cardClasses = ['player-card'];
-          if (isActive) {
+          if (isCurrentTurn) {
             cardClasses.push('is-active');
             if (isPaused) cardClasses.push('is-paused');
             if (overtime.isOvertime) cardClasses.push('is-overtime');
@@ -60,11 +82,7 @@ export function PlayerGrid({
                   ? 'score-good'
                   : 'score-bad';
 
-          const timerLabel = isActive
-            ? isPaused
-              ? 'Paused · Tap to Pass'
-              : 'Your Turn · Tap to Pass'
-            : 'Avg Turn';
+          const timerLabel = getPlayerTimerLabel(turnState);
 
           return (
             <button
@@ -72,7 +90,7 @@ export function PlayerGrid({
               type="button"
               className={cardClasses.join(' ')}
               onClick={() => onTapPlayer(player.id)}
-              aria-pressed={isActive}
+              aria-pressed={isCurrentTurn}
             >
               <div className="card-top">
                 <div className="card-identity">
@@ -107,20 +125,20 @@ export function PlayerGrid({
               <div className="card-timer">
                 <span className="timer-label">{timerLabel}</span>
                 <span className="timer-value">
-                  {isActive
+                  {isCurrentTurn
                     ? formatTime(elapsedMs)
                     : hasTurns
                       ? formatTime(pStats.avgMs)
                       : '--:--'}
                 </span>
-                {isActive && overtime.isOvertime && (
+                {isCurrentTurn && overtime.isOvertime && (
                   <span className="overtime-chip">
                     +{formatTime(overtime.overtimeMs)} overtime
                   </span>
                 )}
               </div>
 
-              {trackScores && !isActive && pStats.isLeader && (
+              {trackScores && !isCurrentTurn && pStats.isLeader && (
                 <span className="winner-badge" title="Current Leader" aria-label="Current Leader">
                   <TrophyIcon className="icon icon-sm" />
                 </span>
