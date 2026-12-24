@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { ClockIcon, PlusIcon, RotateCcwIcon, SettingsIcon } from './components/Icons';
 import { OvertimeOverlay } from './components/OvertimeOverlay';
 import { PlayerGrid } from './components/PlayerGrid';
 import { ResetDialog } from './components/ResetDialog';
 import { RoundHistory } from './components/RoundHistory';
-import { RoundScoreDialog } from './components/RoundScoreDialog';
+import { RoundScoreDialog, type RoundScoreDialogMode } from './components/RoundScoreDialog';
 import { ScoreChart } from './components/ScoreChart';
 import { SettingsDialog } from './components/SettingsDialog';
 import { TurnControlBar } from './components/TurnControlBar';
+import { TurnStats } from './components/TurnStats';
 import { useActiveTimer } from './hooks/useActiveTimer';
 import { useTheme } from './hooks/useTheme';
 import { useWakeLock } from './hooks/useWakeLock';
@@ -15,10 +16,23 @@ import {
   gameReducer,
   getNextPlayerId,
   getPlayerStats,
+  type GameAction,
 } from './state/gameReducer';
 import { loadGameState, saveGameState } from './state/storage';
-import type { GameSettings } from './types';
+import type { GameSettings, RoundScore } from './types';
 import { computeOvertimeMetrics, formatDurationCompact } from './utils/time';
+
+export type ScoreDialogState = { kind: 'create' } | { kind: 'edit'; roundId: string };
+
+export function resolveScoreDialogMode(
+  dialogState: ScoreDialogState | null,
+  rounds: RoundScore[],
+): RoundScoreDialogMode | null {
+  if (!dialogState) return null;
+  if (dialogState.kind === 'create') return { kind: 'create', roundNumber: rounds.length + 1 };
+  const round = rounds.find((r) => r.id === dialogState.roundId);
+  return round ? { kind: 'edit', round } : null;
+}
 
 export function formatHeaderSubtitle(
   settings: Pick<GameSettings, 'trackScores' | 'winCondition' | 'overtime'>,
@@ -37,11 +51,102 @@ export function formatHeaderSubtitle(
   return parts.join(' · ');
 }
 
+export function buildRoundSaveAction(
+  scores: Record<string, number>,
+  mode: RoundScoreDialogMode,
+  now: number,
+): GameAction {
+  return mode.kind === 'edit'
+    ? { type: 'UPDATE_ROUND', roundId: mode.round.id, scores }
+    : { type: 'ADD_ROUND', scores, now };
+}
+
+interface AppHeaderProps {
+  gameName: string;
+  subtitle: string;
+  trackScores: boolean;
+  wakeLockActive: boolean;
+  onEndRound: () => void;
+  onOpenSettings: () => void;
+  onOpenReset: () => void;
+}
+
+function AppHeader({
+  gameName,
+  subtitle,
+  trackScores,
+  wakeLockActive,
+  onEndRound,
+  onOpenSettings,
+  onOpenReset,
+}: AppHeaderProps) {
+  return (
+    <header className="top-bar">
+      <div className="brand-group">
+        <div className="brand-icon" aria-hidden="true">
+          <ClockIcon className="icon" />
+        </div>
+        <div className="brand-text">
+          <h1 className="app-title">{gameName}</h1>
+          <p className="app-subtitle">
+            <span className="app-subtitle-text">{subtitle}</span>
+            {wakeLockActive && (
+              <span
+                className="wake-indicator"
+                role="img"
+                title="Screen Wake Lock active"
+                aria-label="Screen Wake Lock active"
+              >
+                <span className="wake-dot" aria-hidden="true" />
+                <span className="btn-label-sm" aria-hidden="true">Awake</span>
+              </span>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="top-actions">
+        {trackScores && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onEndRound}
+          >
+            <PlusIcon className="icon icon-sm" />
+            <span>End Round</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="btn btn-icon"
+          onClick={onOpenSettings}
+          aria-label="Open settings"
+          title="Settings"
+        >
+          <SettingsIcon className="icon" />
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-icon"
+          onClick={onOpenReset}
+          aria-label="Reset options"
+          title="Reset"
+        >
+          <RotateCcwIcon className="icon" />
+        </button>
+      </div>
+    </header>
+  );
+}
+
 export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, loadGameState);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [scoreOpen, setScoreOpen] = useState(false);
+  const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const closeScoreDialog = useCallback(() => setScoreDialog(null), []);
 
   const { theme, systemScheme, setTheme } = useTheme();
   const elapsedMs = useActiveTimer(state.activeTurn);
@@ -85,6 +190,11 @@ export function App() {
     [state.activeTurn, elapsedMs, state.settings.overtime],
   );
 
+  const scoreDialogMode = useMemo(
+    () => resolveScoreDialogMode(scoreDialog, state.rounds),
+    [scoreDialog, state.rounds],
+  );
+
   const subtitle = formatHeaderSubtitle(state.settings);
 
   return (
@@ -96,68 +206,20 @@ export function App() {
 
       <main className="app-shell">
         <div className="app-container">
-          <header className="top-bar">
-            <div className="brand-group">
-              <div className="brand-icon" aria-hidden="true">
-                <ClockIcon className="icon" />
-              </div>
-              <div className="brand-text">
-                <h1 className="app-title">{state.settings.gameName}</h1>
-                <p className="app-subtitle">
-                  <span className="app-subtitle-text">{subtitle}</span>
-                  {wakeLock.isActive && (
-                    <span
-                      className="wake-indicator"
-                      role="img"
-                      title="Screen Wake Lock active"
-                      aria-label="Screen Wake Lock active"
-                    >
-                      <span className="wake-dot" aria-hidden="true" />
-                      <span className="btn-label-sm" aria-hidden="true">Awake</span>
-                    </span>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            <div className="top-actions">
-              {state.settings.trackScores && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    if (state.activeTurn && !state.activeTurn.isPaused) {
-                      dispatch({ type: 'TOGGLE_PAUSE', now: Date.now() });
-                    }
-                    setScoreOpen(true);
-                  }}
-                >
-                  <PlusIcon className="icon icon-sm" />
-                  <span>End Round</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                className="btn btn-icon"
-                onClick={() => setSettingsOpen(true)}
-                aria-label="Open settings"
-                title="Settings"
-              >
-                <SettingsIcon className="icon" />
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-icon"
-                onClick={() => setResetOpen(true)}
-                aria-label="Reset options"
-                title="Reset"
-              >
-                <RotateCcwIcon className="icon" />
-              </button>
-            </div>
-          </header>
+          <AppHeader
+            gameName={state.settings.gameName}
+            subtitle={subtitle}
+            trackScores={state.settings.trackScores}
+            wakeLockActive={wakeLock.isActive}
+            onEndRound={() => {
+              if (state.activeTurn && !state.activeTurn.isPaused) {
+                dispatch({ type: 'TOGGLE_PAUSE', now: Date.now() });
+              }
+              setScoreDialog({ kind: 'create' });
+            }}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenReset={() => setResetOpen(true)}
+          />
 
           <PlayerGrid
             players={state.players}
@@ -184,10 +246,13 @@ export function App() {
               <RoundHistory
                 players={state.players}
                 rounds={state.rounds}
+                onEditRound={(round) => setScoreDialog({ kind: 'edit', roundId: round.id })}
                 onDeleteLastRound={() => dispatch({ type: 'DELETE_LAST_ROUND' })}
               />
             </>
           )}
+
+          <TurnStats players={state.players} stats={stats} />
         </div>
       </main>
 
@@ -226,12 +291,11 @@ export function App() {
       />
 
       <RoundScoreDialog
-        open={scoreOpen}
-        roundNumber={state.rounds.length + 1}
+        mode={scoreDialogMode}
         players={state.players}
-        onClose={() => setScoreOpen(false)}
-        onSaveRound={(scores) =>
-          dispatch({ type: 'ADD_ROUND', scores, now: Date.now() })
+        onClose={closeScoreDialog}
+        onSave={(scores, mode) =>
+          dispatch(buildRoundSaveAction(scores, mode, Date.now()))
         }
       />
 

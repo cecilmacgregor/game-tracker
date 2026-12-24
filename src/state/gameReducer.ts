@@ -70,8 +70,15 @@ export function getPlayerStats(state: GameState): Record<string, PlayerStats> {
   for (const player of state.players) {
     const turns = state.turnHistory[player.id] ?? [];
     const turnCount = turns.length;
-    const sum = turns.reduce((acc, ms) => acc + ms, 0);
-    const avgMs = turnCount > 0 ? sum / turnCount : 0;
+    let totalMs = 0;
+    let fastestMs: number | null = null;
+    let slowestMs: number | null = null;
+    for (const ms of turns) {
+      totalMs += ms;
+      if (fastestMs === null || ms < fastestMs) fastestMs = ms;
+      if (slowestMs === null || ms > slowestMs) slowestMs = ms;
+    }
+    const avgMs = turnCount > 0 ? totalMs / turnCount : 0;
     const totalScore = state.rounds.reduce(
       (acc, round) => acc + (Number(round.scores[player.id]) || 0),
       0,
@@ -80,6 +87,9 @@ export function getPlayerStats(state: GameState): Record<string, PlayerStats> {
     stats[player.id] = {
       playerId: player.id,
       avgMs,
+      fastestMs,
+      slowestMs,
+      totalMs,
       turnCount,
       totalScore,
       isFastest: false,
@@ -130,6 +140,7 @@ export type GameAction =
   | { type: 'UNDO_TURN'; now: number }
   | { type: 'TOGGLE_DIRECTION' }
   | { type: 'ADD_ROUND'; scores: Record<string, number>; now: number }
+  | { type: 'UPDATE_ROUND'; roundId: string; scores: Record<string, number> }
   | { type: 'DELETE_LAST_ROUND' }
   | { type: 'UPDATE_SETTINGS'; settings: Partial<GameSettings> }
   | { type: 'UPDATE_PLAYERS'; players: Player[]; now: number }
@@ -140,6 +151,49 @@ export type GameAction =
 function pushUndo(stack: UndoEntry[], entry: UndoEntry): UndoEntry[] {
   const next = [...stack, entry];
   return next.length > MAX_UNDO_ENTRIES ? next.slice(next.length - MAX_UNDO_ENTRIES) : next;
+}
+
+function normalizeRoundScores(players: Player[], scores: Record<string, number>) {
+  const normalized: Record<string, number> = {};
+  for (const player of players) {
+    const val = Number(scores[player.id]);
+    normalized[player.id] = Number.isFinite(val) ? val : 0;
+  }
+  return normalized;
+}
+
+function addRound(state: GameState, scores: Record<string, number>, now: number): GameState {
+  const stoppedState = state.activeTurn
+    ? gameReducer(state, { type: 'STOP_TURN', now })
+    : state;
+  const nextRoundNumber = stoppedState.rounds.length + 1;
+  return {
+    ...stoppedState,
+    rounds: [
+      ...stoppedState.rounds,
+      {
+        id: `r_${nextRoundNumber}_${now}`,
+        round: nextRoundNumber,
+        scores: normalizeRoundScores(stoppedState.players, scores),
+      },
+    ],
+  };
+}
+
+function updateRound(
+  state: GameState,
+  roundId: string,
+  scores: Record<string, number>,
+): GameState {
+  const targetIndex = state.rounds.findIndex((r) => r.id === roundId);
+  if (targetIndex === -1) return state;
+  const normalizedScores = normalizeRoundScores(state.players, scores);
+  return {
+    ...state,
+    rounds: state.rounds.map((r, idx) =>
+      idx === targetIndex ? { ...r, scores: normalizedScores } : r,
+    ),
+  };
 }
 
 function transitionToPlayer(state: GameState, targetPlayerId: string, now: number): GameState {
@@ -311,28 +365,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case 'ADD_ROUND': {
-      const stoppedState = state.activeTurn
-        ? gameReducer(state, { type: 'STOP_TURN', now: action.now })
-        : state;
-      const nextRoundNumber = stoppedState.rounds.length + 1;
-      const normalizedScores: Record<string, number> = {};
-      for (const player of stoppedState.players) {
-        const val = Number(action.scores[player.id]);
-        normalizedScores[player.id] = Number.isFinite(val) ? val : 0;
-      }
-      return {
-        ...stoppedState,
-        rounds: [
-          ...stoppedState.rounds,
-          {
-            id: `r_${nextRoundNumber}_${action.now}`,
-            round: nextRoundNumber,
-            scores: normalizedScores,
-          },
-        ],
-      };
-    }
+    case 'ADD_ROUND':
+      return addRound(state, action.scores, action.now);
+
+    case 'UPDATE_ROUND':
+      return updateRound(state, action.roundId, action.scores);
 
     case 'DELETE_LAST_ROUND': {
       if (state.rounds.length === 0) return state;
