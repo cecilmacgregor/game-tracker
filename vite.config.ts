@@ -8,16 +8,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: [
-        'icon.svg',
-        'icon-maskable.svg',
-        'apple-touch-icon.png',
-        'icon-192.png',
-        'icon-512.png',
-        'icon-maskable-512.png',
-      ],
+      includeManifestIcons: false,
       manifest: {
-        id: './',
         name: 'Game Tracker — Turn Timer & Scoreboard',
         short_name: 'Game Tracker',
         description: 'Offline-ready tabletop turn timer and round scoreboard for Rummikub and board games.',
@@ -61,7 +53,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
       },
     }),
   ],
