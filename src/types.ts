@@ -62,6 +62,10 @@ export interface GameState {
 export interface PlayerStats {
   playerId: string;
   avgMs: number;
+  fastestMs: number | null;
+  slowestMs: number | null;
+  totalMs: number;
+  lastMs: number | null;
   turnCount: number;
   totalScore: number;
   isFastest: boolean;

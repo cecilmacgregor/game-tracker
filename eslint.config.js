@@ -21,7 +21,6 @@ export default defineConfig([
   {
     files: [
       'src/hooks/useActiveTimer.ts',
-      'src/components/RoundScoreDialog.tsx',
       'src/components/SettingsDialog.tsx',
     ],
     rules: {

@@ -121,6 +121,161 @@ describe('gameReducer turn flow', () => {
     expect(stats[p2.id].isLeader).toBe(true);
     expect(stats[p1.id].isLeader).toBe(false);
   });
+
+  it('updates a recorded round non-destructively and recalculates totals and leader', () => {
+    let state = createInitialState();
+    const [p1, p2, p3, p4] = state.players;
+
+    state = gameReducer(state, {
+      type: 'ADD_ROUND',
+      scores: { [p1.id]: 10, [p2.id]: 30, [p3.id]: 20, [p4.id]: 25 },
+      now: 1000,
+    });
+    state = gameReducer(state, {
+      type: 'ADD_ROUND',
+      scores: { [p1.id]: 15, [p2.id]: 5, [p3.id]: 20, [p4.id]: 10 },
+      now: 2000,
+    });
+
+    // Start an active turn and log a completed turn before editing round 1
+    state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p1.id, now: 3000 });
+    state = gameReducer(state, { type: 'NEXT_TURN', now: 11000 });
+
+    const round1Id = state.rounds[0].id;
+    const round2Id = state.rounds[1].id;
+    const activeBefore = state.activeTurn;
+    const historyBefore = state.turnHistory;
+    const undoBefore = state.undoStack;
+
+    // Default lowest wins: before edit totals are p1=25, p2=35, p3=40, p4=35 -> p1 leads
+    expect(getPlayerStats(state)[p1.id].isLeader).toBe(true);
+    expect(getPlayerStats(state)[p2.id].isLeader).toBe(false);
+
+    // Edit round 1: raise p1 to 40, give p2 a negative bonus -10
+    state = gameReducer(state, {
+      type: 'UPDATE_ROUND',
+      roundId: round1Id,
+      scores: { [p1.id]: 40, [p2.id]: -10, [p3.id]: 20, [p4.id]: Number.NaN },
+    });
+
+    // Round order, IDs, round numbers, active turn, turn history, and undo stack preserved
+    expect(state.rounds.map((r) => ({ id: r.id, round: r.round }))).toEqual([
+      { id: round1Id, round: 1 },
+      { id: round2Id, round: 2 },
+    ]);
+    expect(state.rounds[0].scores).toEqual({
+      [p1.id]: 40,
+      [p2.id]: -10,
+      [p3.id]: 20,
+      [p4.id]: 0,
+    });
+    expect(state.activeTurn).toBe(activeBefore);
+    expect(state.turnHistory).toBe(historyBefore);
+    expect(state.undoStack).toBe(undoBefore);
+
+    // After edit totals: p1=55, p2=-5, p3=40, p4=10 -> p2 leads under lowest-wins
+    const lowestStats = getPlayerStats(state);
+    expect(lowestStats[p1.id].totalScore).toBe(55);
+    expect(lowestStats[p2.id].totalScore).toBe(-5);
+    expect(lowestStats[p4.id].totalScore).toBe(10);
+    expect(lowestStats[p2.id].isLeader).toBe(true);
+    expect(lowestStats[p1.id].isLeader).toBe(false);
+
+    // Under highest-wins, p1 (55) becomes leader
+    state = gameReducer(state, {
+      type: 'UPDATE_SETTINGS',
+      settings: { winCondition: 'highest' },
+    });
+    const highestStats = getPlayerStats(state);
+    expect(highestStats[p1.id].isLeader).toBe(true);
+    expect(highestStats[p2.id].isLeader).toBe(false);
+  });
+
+  it('ignores UPDATE_ROUND when roundId is unknown', () => {
+    let state = createInitialState();
+    const [p1] = state.players;
+    state = gameReducer(state, {
+      type: 'ADD_ROUND',
+      scores: { [p1.id]: 12 },
+      now: 1000,
+    });
+
+    const next = gameReducer(state, {
+      type: 'UPDATE_ROUND',
+      roundId: 'r_nonexistent',
+      scores: { [p1.id]: 99 },
+    });
+
+    expect(next).toBe(state);
+  });
+
+  it('computes fastestMs, slowestMs, totalMs, and lastMs across 0, 1, and multiple turns', () => {
+    let state = createInitialState();
+    const [p1, p2, p3, p4] = state.players;
+
+    // p1: multiple turns (15s, 6s, 24s)
+    state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p1.id, now: 0 });
+    state = gameReducer(state, { type: 'STOP_TURN', now: 15000 });
+    state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p1.id, now: 20000 });
+    state = gameReducer(state, { type: 'STOP_TURN', now: 26000 });
+    state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p1.id, now: 30000 });
+    state = gameReducer(state, { type: 'STOP_TURN', now: 54000 });
+
+    // p2: single turn (10s)
+    state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p2.id, now: 60000 });
+    state = gameReducer(state, { type: 'STOP_TURN', now: 70000 });
+
+    // p3: single 0ms turn (ensures 0 is treated as a real duration, not null)
+    state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p3.id, now: 80000 });
+    state = gameReducer(state, { type: 'STOP_TURN', now: 80000 });
+
+    // p4: 0 turns
+    const stats = getPlayerStats(state);
+
+    expect(stats[p1.id]).toMatchObject({
+      turnCount: 3,
+      avgMs: 15000,
+      fastestMs: 6000,
+      slowestMs: 24000,
+      totalMs: 45000,
+      lastMs: 24000,
+      isSlowest: true,
+      isFastest: false,
+    });
+
+    expect(stats[p2.id]).toMatchObject({
+      turnCount: 1,
+      avgMs: 10000,
+      fastestMs: 10000,
+      slowestMs: 10000,
+      totalMs: 10000,
+      lastMs: 10000,
+      isFastest: false,
+      isSlowest: false,
+    });
+
+    expect(stats[p3.id]).toMatchObject({
+      turnCount: 1,
+      avgMs: 0,
+      fastestMs: 0,
+      slowestMs: 0,
+      totalMs: 0,
+      lastMs: 0,
+      isFastest: true,
+      isSlowest: false,
+    });
+
+    expect(stats[p4.id]).toMatchObject({
+      turnCount: 0,
+      avgMs: 0,
+      fastestMs: null,
+      slowestMs: null,
+      totalMs: 0,
+      lastMs: null,
+      isFastest: false,
+      isSlowest: false,
+    });
+  });
 });
 
 describe('overtime metrics & time formatting', () => {

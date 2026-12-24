@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { ClockIcon, PlusIcon, RotateCcwIcon, SettingsIcon } from './components/Icons';
 import { OvertimeOverlay } from './components/OvertimeOverlay';
 import { PlayerGrid } from './components/PlayerGrid';
 import { ResetDialog } from './components/ResetDialog';
 import { RoundHistory } from './components/RoundHistory';
-import { RoundScoreDialog } from './components/RoundScoreDialog';
+import { RoundScoreDialog, type RoundScoreDialogMode } from './components/RoundScoreDialog';
 import { ScoreChart } from './components/ScoreChart';
 import { SettingsDialog } from './components/SettingsDialog';
 import { TurnControlBar } from './components/TurnControlBar';
+import { TurnStats } from './components/TurnStats';
 import { useActiveTimer } from './hooks/useActiveTimer';
 import { useTheme } from './hooks/useTheme';
 import { useWakeLock } from './hooks/useWakeLock';
@@ -17,8 +18,20 @@ import {
   getPlayerStats,
 } from './state/gameReducer';
 import { loadGameState, saveGameState } from './state/storage';
-import type { GameSettings } from './types';
+import type { GameSettings, RoundScore } from './types';
 import { computeOvertimeMetrics, formatDurationCompact } from './utils/time';
+
+export type ScoreDialogState = { kind: 'create' } | { kind: 'edit'; roundId: string };
+
+export function resolveScoreDialogMode(
+  dialogState: ScoreDialogState | null,
+  rounds: RoundScore[],
+): RoundScoreDialogMode | null {
+  if (!dialogState) return null;
+  if (dialogState.kind === 'create') return { kind: 'create', roundNumber: rounds.length + 1 };
+  const round = rounds.find((r) => r.id === dialogState.roundId);
+  return round ? { kind: 'edit', round } : null;
+}
 
 export function formatHeaderSubtitle(
   settings: Pick<GameSettings, 'trackScores' | 'winCondition' | 'overtime'>,
@@ -40,8 +53,9 @@ export function formatHeaderSubtitle(
 export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, loadGameState);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [scoreOpen, setScoreOpen] = useState(false);
+  const [scoreDialog, setScoreDialog] = useState<ScoreDialogState | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const closeScoreDialog = useCallback(() => setScoreDialog(null), []);
 
   const { theme, systemScheme, setTheme } = useTheme();
   const elapsedMs = useActiveTimer(state.activeTurn);
@@ -83,6 +97,11 @@ export function App() {
         ? computeOvertimeMetrics(elapsedMs, state.settings.overtime)
         : computeOvertimeMetrics(0, { ...state.settings.overtime, enabled: false }),
     [state.activeTurn, elapsedMs, state.settings.overtime],
+  );
+
+  const scoreDialogMode = useMemo(
+    () => resolveScoreDialogMode(scoreDialog, state.rounds),
+    [scoreDialog, state.rounds],
   );
 
   const subtitle = formatHeaderSubtitle(state.settings);
@@ -129,7 +148,7 @@ export function App() {
                     if (state.activeTurn && !state.activeTurn.isPaused) {
                       dispatch({ type: 'TOGGLE_PAUSE', now: Date.now() });
                     }
-                    setScoreOpen(true);
+                    setScoreDialog({ kind: 'create' });
                   }}
                 >
                   <PlusIcon className="icon icon-sm" />
@@ -184,10 +203,13 @@ export function App() {
               <RoundHistory
                 players={state.players}
                 rounds={state.rounds}
+                onEditRound={(round) => setScoreDialog({ kind: 'edit', roundId: round.id })}
                 onDeleteLastRound={() => dispatch({ type: 'DELETE_LAST_ROUND' })}
               />
             </>
           )}
+
+          <TurnStats players={state.players} stats={stats} />
         </div>
       </main>
 
@@ -226,12 +248,15 @@ export function App() {
       />
 
       <RoundScoreDialog
-        open={scoreOpen}
-        roundNumber={state.rounds.length + 1}
+        mode={scoreDialogMode}
         players={state.players}
-        onClose={() => setScoreOpen(false)}
-        onSaveRound={(scores) =>
-          dispatch({ type: 'ADD_ROUND', scores, now: Date.now() })
+        onClose={closeScoreDialog}
+        onSave={(scores, mode) =>
+          dispatch(
+            mode.kind === 'edit'
+              ? { type: 'UPDATE_ROUND', roundId: mode.round.id, scores }
+              : { type: 'ADD_ROUND', scores, now: Date.now() },
+          )
         }
       />
 
