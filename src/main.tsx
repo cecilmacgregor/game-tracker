@@ -4,9 +4,9 @@ import './styles/tokens.css';
 import './styles/app.css';
 import { App } from './App';
 
-// Progressive enhancement: only load switch polyfill where native <input type="checkbox" switch> is missing
+// Progressive enhancement: apply CSS switch styling only when native <input type="checkbox" switch> is unavailable
 if (typeof HTMLInputElement !== 'undefined' && !('switch' in HTMLInputElement.prototype)) {
-  void import('input-switch-polyfill');
+  document.documentElement.dataset.switchFallback = 'true';
 }
 
 createRoot(document.getElementById('root')!).render(

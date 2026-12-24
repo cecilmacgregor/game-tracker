@@ -17,7 +17,25 @@ import {
   getPlayerStats,
 } from './state/gameReducer';
 import { loadGameState, saveGameState } from './state/storage';
+import type { GameSettings } from './types';
 import { computeOvertimeMetrics, formatDurationCompact } from './utils/time';
+
+export function formatHeaderSubtitle(
+  settings: Pick<GameSettings, 'trackScores' | 'winCondition' | 'overtime'>,
+): string {
+  const parts: string[] = [];
+  if (settings.trackScores) {
+    parts.push(
+      settings.winCondition === 'lowest' ? 'Lowest wins' : 'Highest wins',
+    );
+  } else {
+    parts.push('Timer only');
+  }
+  if (settings.overtime.enabled) {
+    parts.push(formatDurationCompact(settings.overtime.thresholdSeconds));
+  }
+  return parts.join(' · ');
+}
 
 export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, loadGameState);
@@ -67,19 +85,7 @@ export function App() {
     [state.activeTurn, elapsedMs, state.settings.overtime],
   );
 
-  const subtitleParts: string[] = [];
-  if (state.settings.trackScores) {
-    subtitleParts.push(
-      state.settings.winCondition === 'lowest' ? 'Lowest wins' : 'Highest wins',
-    );
-  } else {
-    subtitleParts.push('Timer only');
-  }
-  if (state.settings.overtime.enabled) {
-    subtitleParts.push(
-      `Alert ${formatDurationCompact(state.settings.overtime.thresholdSeconds)}`,
-    );
-  }
+  const subtitle = formatHeaderSubtitle(state.settings);
 
   return (
     <>
@@ -98,10 +104,15 @@ export function App() {
               <div className="brand-text">
                 <h1 className="app-title">{state.settings.gameName}</h1>
                 <p className="app-subtitle">
-                  <span>{subtitleParts.join(' · ')}</span>
+                  <span className="app-subtitle-text">{subtitle}</span>
                   {wakeLock.isActive && (
-                    <span title="Screen Wake Lock active">
-                      <span className="wake-dot" aria-hidden="true" /> Awake
+                    <span
+                      className="wake-indicator"
+                      title="Screen Wake Lock active"
+                      aria-label="Screen Wake Lock active"
+                    >
+                      <span className="wake-dot" aria-hidden="true" />
+                      <span className="btn-label-sm">Awake</span>
                     </span>
                   )}
                 </p>

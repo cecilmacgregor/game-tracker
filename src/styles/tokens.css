@@ -39,6 +39,10 @@
   --scrollbar-thumb-dark: #475569;
   --scrollbar-track-light: #e2e8f0;
   --scrollbar-track-dark: #131c31;
+  --switch-track-light: #94a3b8;
+  --switch-track-dark: #334155;
+  --switch-border-light: #64748b;
+  --switch-border-dark: #64748b;
 
   /* Fallback defaults for browsers without light-dark() */
   --bg: var(--bg-light);
@@ -56,6 +60,8 @@
   --shadow-color: var(--shadow-light);
   --scrollbar-thumb: var(--scrollbar-thumb-light);
   --scrollbar-track: var(--scrollbar-track-light);
+  --switch-track: var(--switch-track-light);
+  --switch-border: var(--switch-border-light);
 
   @media (prefers-color-scheme: dark) {
     --bg: var(--bg-dark);
@@ -73,6 +79,8 @@
     --shadow-color: var(--shadow-dark);
     --scrollbar-thumb: var(--scrollbar-thumb-dark);
     --scrollbar-track: var(--scrollbar-track-dark);
+    --switch-track: var(--switch-track-dark);
+    --switch-border: var(--switch-border-dark);
   }
 
   @supports (color: light-dark(white, black)) {
@@ -91,6 +99,8 @@
     --shadow-color: light-dark(var(--shadow-light), var(--shadow-dark));
     --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
     --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+    --switch-track: light-dark(var(--switch-track-light), var(--switch-track-dark));
+    --switch-border: light-dark(var(--switch-border-light), var(--switch-border-dark));
   }
 
   --target-size: 28px;
