@@ -31,6 +31,49 @@ const RAMP_PRESETS = [
   { label: 'Gradual (2m)', seconds: 120 },
 ];
 
+interface PulseSpeedRampFieldProps {
+  rampSeconds: number;
+  onChange: (rampSeconds: number) => void;
+}
+
+function PulseSpeedRampField({ rampSeconds, onChange }: PulseSpeedRampFieldProps) {
+  const labelId = useId();
+  const descriptionId = useId();
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBlockStart: '0.25rem' }}>
+      <div className="field-label-col">
+        <span id={labelId} className="field-label-title">
+          Pulse Speed Ramp
+        </span>
+        <span id={descriptionId} className="field-label-desc">
+          Time in overtime to reach max pulse speed
+        </span>
+      </div>
+
+      <div
+        className="segmented"
+        role="radiogroup"
+        aria-labelledby={labelId}
+        aria-describedby={descriptionId}
+      >
+        {RAMP_PRESETS.map((opt) => (
+          <label key={opt.seconds} className="segmented-option">
+            <input
+              type="radio"
+              name="ramp-seconds"
+              value={opt.seconds}
+              checked={rampSeconds === opt.seconds}
+              onChange={() => onChange(opt.seconds)}
+            />
+            <span>{opt.label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function SettingsDialog({
   open,
   settings,
@@ -322,25 +365,15 @@ export function SettingsDialog({
                   ))}
                 </div>
 
-                <div className="segmented" role="radiogroup" aria-label="Escalation speed">
-                  {RAMP_PRESETS.map((opt) => (
-                    <label key={opt.seconds} className="segmented-option">
-                      <input
-                        type="radio"
-                        name="ramp-seconds"
-                        value={opt.seconds}
-                        checked={draftSettings.overtime.rampSeconds === opt.seconds}
-                        onChange={() =>
-                          setDraftSettings((prev) => ({
-                            ...prev,
-                            overtime: { ...prev.overtime, rampSeconds: opt.seconds },
-                          }))
-                        }
-                      />
-                      <span>{opt.label}</span>
-                    </label>
-                  ))}
-                </div>
+                <PulseSpeedRampField
+                  rampSeconds={draftSettings.overtime.rampSeconds}
+                  onChange={(rampSeconds) =>
+                    setDraftSettings((prev) => ({
+                      ...prev,
+                      overtime: { ...prev.overtime, rampSeconds },
+                    }))
+                  }
+                />
               </>
             )}
           </div>
