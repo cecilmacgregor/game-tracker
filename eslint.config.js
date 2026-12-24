@@ -17,9 +17,16 @@ export default defineConfig([
       ecmaVersion: 2022,
       globals: globals.browser,
     },
+  },
+  {
+    files: [
+      'src/hooks/useActiveTimer.ts',
+      'src/components/RoundScoreDialog.tsx',
+      'src/components/SettingsDialog.tsx',
+    ],
     rules: {
-      // Standard React 19 (non-Compiler) setup: keep core hooks rules strict while
-      // permitting prop-driven dialog draft resets and timer clock sync in effects.
+      // Standard React 19 (non-Compiler) setup: scope disable to existing prop-driven
+      // dialog draft resets and timer clock sync effects so new code stays checked.
       'react-hooks/set-state-in-effect': 'off',
     },
   },

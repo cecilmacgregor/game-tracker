@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "build:singlefile": "tsc -b && vite build --config vite.singlefile.config.ts",
     "preview": "vite preview",
-    "lint": "eslint .",
+    "lint": "eslint --max-warnings 0 .",
     "test": "vitest run",
     "test:watch": "vitest"
   },

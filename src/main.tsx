@@ -2,12 +2,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/switch.css';
 import { App } from './App';
+import { applySwitchFallback } from './utils/switchFallback';
 
-// Progressive enhancement: apply CSS switch styling only when native <input type="checkbox" switch> is unavailable
-if (typeof HTMLInputElement !== 'undefined' && !('switch' in HTMLInputElement.prototype)) {
-  document.documentElement.dataset.switchFallback = 'true';
-}
+applySwitchFallback(
+  document.documentElement,
+  typeof HTMLInputElement !== 'undefined' ? HTMLInputElement.prototype : undefined,
+);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

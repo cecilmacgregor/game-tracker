@@ -22,7 +22,7 @@ describe('PlayerGrid card timer labels', () => {
         { playerId: 'p1', startedAt: 1000, accumulatedMs: 0, isPaused: false },
         'p1',
       ),
-    ).toBe('active');
+    ).toBe('running');
     expect(
       getPlayerCardTurnState(
         { playerId: 'p1', startedAt: null, accumulatedMs: 3000, isPaused: true },
@@ -31,8 +31,8 @@ describe('PlayerGrid card timer labels', () => {
     ).toBe('paused');
   });
 
-  it('uses compact single-line labels for active, paused, and inactive cards', () => {
-    expect(getPlayerTimerLabel('active')).toBe('Tap to pass');
+  it('uses compact single-line labels for running, paused, and inactive cards', () => {
+    expect(getPlayerTimerLabel('running')).toBe('Tap to pass');
     expect(getPlayerTimerLabel('paused')).toBe('Paused');
     expect(getPlayerTimerLabel('inactive')).toBe('Avg Turn');
   });
@@ -88,6 +88,9 @@ describe('PlayerGrid card timer labels', () => {
       />,
     );
 
+    expect(pausedHtml).toContain('class="player-card is-active is-paused"');
+    expect(pausedHtml).toContain('aria-pressed="true"');
+    expect(pausedHtml).toContain('<span class="timer-value">0:04</span>');
     expect(pausedHtml).toContain('<span class="timer-label">Paused</span>');
     expect(pausedHtml).not.toContain('Paused · Tap to Pass');
   });

@@ -25,7 +25,7 @@ describe('SettingsDialog toggle switches', () => {
     expect(switchInputs).toHaveLength(3);
     for (const inputTag of switchInputs) {
       expect(inputTag).toContain('role="switch"');
-      expect(inputTag).toMatch(/\bswitch(?:=""|\b)/);
+      expect(inputTag).toMatch(/\sswitch(?:=""|(?=[\s/>]))/);
     }
   });
 });

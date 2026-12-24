@@ -103,6 +103,13 @@ describe('computeOvertimeMetrics', () => {
     expect(atMinThreshold.isOvertime).toBe(true);
     expect(atMinThreshold.progress).toBe(0);
 
+    const midFloor = computeOvertimeMetrics(10000, {
+      enabled: true,
+      thresholdSeconds: 1,
+      rampSeconds: 2,
+    });
+    expect(midFloor.progress).toBeCloseTo(0.5);
+
     const saturated = computeOvertimeMetrics(30000, {
       enabled: true,
       thresholdSeconds: 1,

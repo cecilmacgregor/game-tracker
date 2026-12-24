@@ -108,11 +108,12 @@ export function App() {
                   {wakeLock.isActive && (
                     <span
                       className="wake-indicator"
+                      role="img"
                       title="Screen Wake Lock active"
                       aria-label="Screen Wake Lock active"
                     >
                       <span className="wake-dot" aria-hidden="true" />
-                      <span className="btn-label-sm">Awake</span>
+                      <span className="btn-label-sm" aria-hidden="true">Awake</span>
                     </span>
                   )}
                 </p>
