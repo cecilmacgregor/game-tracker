@@ -5,15 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="text-scale" content="scale" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f1f5f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
     <script>
-      try {
-        var s = localStorage.getItem('color-scheme');
-        if (s === 'light' || s === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = s;
-        }
-      } catch (e) {}
+      (function () {
+        try {
+          var s = localStorage.getItem('color-scheme');
+          if (s === 'light' || s === 'dark') {
+            var cs = document.querySelector('meta[name="color-scheme"]');
+            if (cs) cs.content = s;
+            var color = s === 'dark' ? '#0b1120' : '#f1f5f9';
+            var metas = document.querySelectorAll('meta[name="theme-color"]');
+            for (var i = 0; i < metas.length; i++) {
+              metas[i].content = color;
+            }
+          }
+        } catch (e) {}
+      })();
     </script>
-    <meta name="theme-color" content="#2563eb" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Game Tracker" />
