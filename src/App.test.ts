@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatHeaderSubtitle, resolveScoreDialogMode } from './App';
+import {
+  buildRoundSaveAction,
+  formatHeaderSubtitle,
+  resolveScoreDialogMode,
+} from './App';
 import type { RoundScore } from './types';
 
 describe('formatHeaderSubtitle', () => {
@@ -59,6 +63,22 @@ describe('resolveScoreDialogMode', () => {
     expect(resolveScoreDialogMode({ kind: 'edit', roundId: 'r1' }, rounds)).toEqual({
       kind: 'edit',
       round: rounds[0],
+    });
+  });
+});
+
+describe('buildRoundSaveAction', () => {
+  it('builds UPDATE_ROUND for edit mode and ADD_ROUND for create mode', () => {
+    const round: RoundScore = { id: 'r1', round: 1, scores: { p1: 10 } };
+    expect(buildRoundSaveAction({ p1: 25 }, { kind: 'edit', round }, 9000)).toEqual({
+      type: 'UPDATE_ROUND',
+      roundId: 'r1',
+      scores: { p1: 25 },
+    });
+    expect(buildRoundSaveAction({ p1: 25 }, { kind: 'create', roundNumber: 2 }, 9000)).toEqual({
+      type: 'ADD_ROUND',
+      scores: { p1: 25 },
+      now: 9000,
     });
   });
 });

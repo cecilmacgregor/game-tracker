@@ -50,7 +50,7 @@ describe('RoundHistory', () => {
     expect(html).not.toContain('Edit Round #1');
   });
 
-  it('renders an accessible empty region without a dangling caption reference', () => {
+  it('renders an empty state without a nested landmark or spurious tab stop', () => {
     const html = renderToStaticMarkup(
       <RoundHistory
         players={players}
@@ -61,9 +61,13 @@ describe('RoundHistory', () => {
       />,
     );
 
+    const controlsId = html.match(/aria-controls="([^"]+)"/)?.[1];
+    expect(controlsId).toBeTruthy();
+    expect(html).toContain(`<div id="${controlsId}"`);
     expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain('role="region"');
-    expect(html).toContain('aria-label="Round history"');
+    expect(html).toContain('<section aria-label="Round history">');
+    expect(html).not.toContain('role="region"');
+    expect(html).not.toContain('tabindex="0"');
     expect(html).not.toContain('aria-labelledby=');
     expect(html).toContain('No rounds recorded yet');
   });
@@ -79,9 +83,14 @@ describe('RoundHistory', () => {
       />,
     );
 
+    const controlsId = html.match(/aria-controls="([^"]+)"/)?.[1];
+    expect(controlsId).toBeTruthy();
+    expect(html).toContain(`<div id="${controlsId}"`);
+    const labelledBy = html.match(/role="region"[^>]*aria-labelledby="([^"]+)"/)?.[1];
+    expect(labelledBy).toBeTruthy();
+    expect(html).toContain(`<caption id="${labelledBy}"`);
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('tabindex="0"');
-    expect(html).toContain('role="region"');
     expect(html).toContain('aria-label="Edit Round #1"');
     expect(html).toContain('aria-label="Edit Round #2"');
     expect(html).toContain('Delete Round #2');

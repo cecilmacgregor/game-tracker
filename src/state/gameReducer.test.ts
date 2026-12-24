@@ -209,7 +209,7 @@ describe('gameReducer turn flow', () => {
     expect(next).toBe(state);
   });
 
-  it('computes fastestMs, slowestMs, totalMs, and lastMs across 0, 1, and multiple turns', () => {
+  it('computes fastestMs, slowestMs, and totalMs across 0, 1, and multiple turns including 0ms', () => {
     let state = createInitialState();
     const [p1, p2, p3, p4] = state.players;
 
@@ -225,9 +225,11 @@ describe('gameReducer turn flow', () => {
     state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p2.id, now: 60000 });
     state = gameReducer(state, { type: 'STOP_TURN', now: 70000 });
 
-    // p3: single 0ms turn (ensures 0 is treated as a real duration, not null)
+    // p3: 0ms turn followed by 10s turn (ensures 0ms fastestMs is not overwritten by a later turn)
     state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p3.id, now: 80000 });
     state = gameReducer(state, { type: 'STOP_TURN', now: 80000 });
+    state = gameReducer(state, { type: 'TAP_PLAYER', playerId: p3.id, now: 90000 });
+    state = gameReducer(state, { type: 'STOP_TURN', now: 100000 });
 
     // p4: 0 turns
     const stats = getPlayerStats(state);
@@ -238,7 +240,6 @@ describe('gameReducer turn flow', () => {
       fastestMs: 6000,
       slowestMs: 24000,
       totalMs: 45000,
-      lastMs: 24000,
       isSlowest: true,
       isFastest: false,
     });
@@ -249,18 +250,16 @@ describe('gameReducer turn flow', () => {
       fastestMs: 10000,
       slowestMs: 10000,
       totalMs: 10000,
-      lastMs: 10000,
       isFastest: false,
       isSlowest: false,
     });
 
     expect(stats[p3.id]).toMatchObject({
-      turnCount: 1,
-      avgMs: 0,
+      turnCount: 2,
+      avgMs: 5000,
       fastestMs: 0,
-      slowestMs: 0,
-      totalMs: 0,
-      lastMs: 0,
+      slowestMs: 10000,
+      totalMs: 10000,
       isFastest: true,
       isSlowest: false,
     });
@@ -271,7 +270,6 @@ describe('gameReducer turn flow', () => {
       fastestMs: null,
       slowestMs: null,
       totalMs: 0,
-      lastMs: null,
       isFastest: false,
       isSlowest: false,
     });

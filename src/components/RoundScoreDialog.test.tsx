@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInitialPlayers } from '../presets';
 import type { RoundScore } from '../types';
 import {
@@ -7,6 +7,8 @@ import {
   getRoundDialogCopy,
   parseRoundScoreDraft,
   RoundScoreDialog,
+  submitRoundScoreDraft,
+  type RoundScoreDialogMode,
 } from './RoundScoreDialog';
 
 describe('RoundScoreDialog', () => {
@@ -61,6 +63,21 @@ describe('RoundScoreDialog', () => {
     });
   });
 
+  it('submits parsed scores with the active mode and closes the dialog', () => {
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+    const mode: RoundScoreDialogMode = { kind: 'edit', round: existingRound };
+    submitRoundScoreDraft(
+      players,
+      { [p1.id]: '22', [p2.id]: '-3', [p3.id]: '' },
+      mode,
+      onSave,
+      onClose,
+    );
+    expect(onSave).toHaveBeenCalledWith({ [p1.id]: 22, [p2.id]: -3, [p3.id]: 0 }, mode);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('renders create mode with empty inputs and Save Scores button', () => {
     const html = renderToStaticMarkup(
       <RoundScoreDialog
@@ -71,6 +88,9 @@ describe('RoundScoreDialog', () => {
       />,
     );
 
+    const labelledBy = html.match(/<dialog[^>]*aria-labelledby="([^"]+)"/)?.[1];
+    expect(labelledBy).toBeTruthy();
+    expect(html).toContain(`<h1 id="${labelledBy}"`);
     expect(html).toContain('End Round 3');
     expect(html).toContain('Save Scores');
     expect(html).toContain(`id="score-input-${p1.id}"`);
@@ -87,6 +107,9 @@ describe('RoundScoreDialog', () => {
       />,
     );
 
+    const labelledBy = html.match(/<dialog[^>]*aria-labelledby="([^"]+)"/)?.[1];
+    expect(labelledBy).toBeTruthy();
+    expect(html).toContain(`<h1 id="${labelledBy}"`);
     expect(html).toContain('Edit Round 2');
     expect(html).toContain('Save Changes');
     expect(html).toContain('value="18"');

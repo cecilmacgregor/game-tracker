@@ -37,7 +37,7 @@ describe('TurnStats', () => {
     expect(html).not.toContain('Turn timing stats by player');
   });
 
-  it('renders an accessible empty state when expanded with zero turns', () => {
+  it('renders an empty state without a nested landmark or spurious tab stop when zero turns exist', () => {
     const state = createInitialState();
     const stats = getPlayerStats(state);
 
@@ -45,10 +45,13 @@ describe('TurnStats', () => {
       <TurnStats players={state.players} stats={stats} defaultExpanded />,
     );
 
+    const controlsId = html.match(/aria-controls="([^"]+)"/)?.[1];
+    expect(controlsId).toBeTruthy();
+    expect(html).toContain(`<div id="${controlsId}"`);
     expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain('tabindex="0"');
-    expect(html).toContain('role="region"');
-    expect(html).toContain('aria-label="Turn stats"');
+    expect(html).toContain('<section aria-label="Turn stats">');
+    expect(html).not.toContain('role="region"');
+    expect(html).not.toContain('tabindex="0"');
     expect(html).not.toContain('aria-labelledby=');
     expect(html).toContain('No turns recorded yet');
   });
@@ -73,24 +76,38 @@ describe('TurnStats', () => {
       <TurnStats players={state.players} stats={stats} defaultExpanded />,
     );
 
+    const controlsId = html.match(/aria-controls="([^"]+)"/)?.[1];
+    expect(controlsId).toBeTruthy();
+    expect(html).toContain(`<div id="${controlsId}"`);
+    const labelledBy = html.match(/role="region"[^>]*aria-labelledby="([^"]+)"/)?.[1];
+    expect(labelledBy).toBeTruthy();
+    expect(html).toContain(`<caption id="${labelledBy}"`);
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('Hide Turn Stats');
     expect(html).toContain('tabindex="0"');
-    expect(html).toContain('role="region"');
     expect(html).toContain('Turn timing stats by player');
 
     for (const heading of ['Player', 'Turns', 'Avg', 'Best', 'Worst', 'Total']) {
       expect(html).toContain(`>${heading}</th>`);
     }
 
-    expect(html).toContain(p1.name);
-    expect(html).toContain(p2.name);
     expect(html).toContain(p3.name);
-    expect(html).toContain('class="stats-num stat-fastest">0:15</td>');
-    expect(html).toContain('class="stats-num stat-slowest">1:05</td>');
-    expect(html).toContain('>0:10</td>');
-    expect(html).toContain('>0:20</td>');
-    expect(html).toContain('>0:30</td>');
+    expect(html).toContain(
+      `${p1.name}</span></span></th>` +
+        `<td class="stats-num">2</td>` +
+        `<td class="stats-num stat-fastest"><span class="stat-cue" aria-hidden="true">↓</span>0:15<span class="sr-only"> (fastest average)</span></td>` +
+        `<td class="stats-num">0:10</td>` +
+        `<td class="stats-num">0:20</td>` +
+        `<td class="stats-num">0:30</td>`,
+    );
+    expect(html).toContain(
+      `${p2.name}</span></span></th>` +
+        `<td class="stats-num">1</td>` +
+        `<td class="stats-num stat-slowest"><span class="stat-cue" aria-hidden="true">↑</span>1:05<span class="sr-only"> (slowest average)</span></td>` +
+        `<td class="stats-num">1:05</td>` +
+        `<td class="stats-num">1:05</td>` +
+        `<td class="stats-num">1:05</td>`,
+    );
     expect(html).toContain('>—</td>');
     expect(html).toContain('3 turns logged');
     expect(html).toContain('Total 1:35');

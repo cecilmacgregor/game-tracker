@@ -79,7 +79,6 @@ export function getPlayerStats(state: GameState): Record<string, PlayerStats> {
       if (slowestMs === null || ms > slowestMs) slowestMs = ms;
     }
     const avgMs = turnCount > 0 ? totalMs / turnCount : 0;
-    const lastMs = turnCount > 0 ? turns[turnCount - 1] : null;
     const totalScore = state.rounds.reduce(
       (acc, round) => acc + (Number(round.scores[player.id]) || 0),
       0,
@@ -91,7 +90,6 @@ export function getPlayerStats(state: GameState): Record<string, PlayerStats> {
       fastestMs,
       slowestMs,
       totalMs,
-      lastMs,
       turnCount,
       totalScore,
       isFastest: false,
@@ -162,6 +160,40 @@ function normalizeRoundScores(players: Player[], scores: Record<string, number>)
     normalized[player.id] = Number.isFinite(val) ? val : 0;
   }
   return normalized;
+}
+
+function addRound(state: GameState, scores: Record<string, number>, now: number): GameState {
+  const stoppedState = state.activeTurn
+    ? gameReducer(state, { type: 'STOP_TURN', now })
+    : state;
+  const nextRoundNumber = stoppedState.rounds.length + 1;
+  return {
+    ...stoppedState,
+    rounds: [
+      ...stoppedState.rounds,
+      {
+        id: `r_${nextRoundNumber}_${now}`,
+        round: nextRoundNumber,
+        scores: normalizeRoundScores(stoppedState.players, scores),
+      },
+    ],
+  };
+}
+
+function updateRound(
+  state: GameState,
+  roundId: string,
+  scores: Record<string, number>,
+): GameState {
+  const targetIndex = state.rounds.findIndex((r) => r.id === roundId);
+  if (targetIndex === -1) return state;
+  const normalizedScores = normalizeRoundScores(state.players, scores);
+  return {
+    ...state,
+    rounds: state.rounds.map((r, idx) =>
+      idx === targetIndex ? { ...r, scores: normalizedScores } : r,
+    ),
+  };
 }
 
 function transitionToPlayer(state: GameState, targetPlayerId: string, now: number): GameState {
@@ -333,36 +365,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case 'ADD_ROUND': {
-      const stoppedState = state.activeTurn
-        ? gameReducer(state, { type: 'STOP_TURN', now: action.now })
-        : state;
-      const nextRoundNumber = stoppedState.rounds.length + 1;
-      const normalizedScores = normalizeRoundScores(stoppedState.players, action.scores);
-      return {
-        ...stoppedState,
-        rounds: [
-          ...stoppedState.rounds,
-          {
-            id: `r_${nextRoundNumber}_${action.now}`,
-            round: nextRoundNumber,
-            scores: normalizedScores,
-          },
-        ],
-      };
-    }
+    case 'ADD_ROUND':
+      return addRound(state, action.scores, action.now);
 
-    case 'UPDATE_ROUND': {
-      const targetIndex = state.rounds.findIndex((r) => r.id === action.roundId);
-      if (targetIndex === -1) return state;
-      const normalizedScores = normalizeRoundScores(state.players, action.scores);
-      return {
-        ...state,
-        rounds: state.rounds.map((r, idx) =>
-          idx === targetIndex ? { ...r, scores: normalizedScores } : r,
-        ),
-      };
-    }
+    case 'UPDATE_ROUND':
+      return updateRound(state, action.roundId, action.scores);
 
     case 'DELETE_LAST_ROUND': {
       if (state.rounds.length === 0) return state;

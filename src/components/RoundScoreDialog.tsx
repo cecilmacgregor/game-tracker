@@ -36,10 +36,30 @@ export function parseRoundScoreDraft(players: Player[], values: Record<string, s
   return parsed;
 }
 
+export function submitRoundScoreDraft(
+  players: Player[],
+  values: Record<string, string>,
+  mode: RoundScoreDialogMode,
+  onSave: (scores: Record<string, number>, mode: RoundScoreDialogMode) => void,
+  onClose: () => void,
+) {
+  onSave(parseRoundScoreDraft(players, values), mode);
+  onClose();
+}
+
 export function getRoundDialogCopy(mode: RoundScoreDialogMode) {
-  return mode.kind === 'edit'
-    ? { title: `Edit Round ${mode.round.round}`, submitLabel: 'Save Changes', closeLabel: `Close edit round ${mode.round.round} dialog` }
-    : { title: `End Round ${mode.roundNumber}`, submitLabel: 'Save Scores', closeLabel: 'Close round score dialog' };
+  if (mode.kind === 'edit') {
+    return {
+      title: `Edit Round ${mode.round.round}`,
+      submitLabel: 'Save Changes',
+      closeLabel: `Close edit round ${mode.round.round} dialog`,
+    };
+  }
+  return {
+    title: `End Round ${mode.roundNumber}`,
+    submitLabel: 'Save Scores',
+    closeLabel: 'Close round score dialog',
+  };
 }
 
 function RoundScoreForm({
@@ -54,8 +74,7 @@ function RoundScoreForm({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    onSave(parseRoundScoreDraft(players, values), mode);
-    onClose();
+    submitRoundScoreDraft(players, values, mode, onSave, onClose);
   };
 
   return (
@@ -111,8 +130,22 @@ export function RoundScoreDialog({ mode, players, onClose, onSave }: RoundScoreD
   const formKey = mode ? (mode.kind === 'edit' ? `edit-${mode.round.id}` : `create-${mode.roundNumber}`) : null;
 
   return (
-    <dialog ref={dialogRef} className="dialog-md" aria-labelledby={mode ? titleId : undefined} {...({ closedby: 'any' } as Record<string, string>)}>
-      {mode && <RoundScoreForm key={formKey} titleId={titleId} mode={mode} players={players} onClose={onClose} onSave={onSave} />}
+    <dialog
+      ref={dialogRef}
+      className="dialog-md"
+      aria-labelledby={mode ? titleId : undefined}
+      {...({ closedby: 'any' } as Record<string, string>)}
+    >
+      {mode && (
+        <RoundScoreForm
+          key={formKey}
+          titleId={titleId}
+          mode={mode}
+          players={players}
+          onClose={onClose}
+          onSave={onSave}
+        />
+      )}
     </dialog>
   );
 }
